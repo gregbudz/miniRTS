@@ -7,6 +7,7 @@ from config import (
     BARRACKS_UNIT_CAPACITY,
     BLACK,
     BASE_WORKER_CAPACITY,
+    BUILDING_INFLUENCE_RADIUS,
     BUILDING_STATS,
     FACTIONS,
     GOLD,
@@ -150,7 +151,9 @@ class Building:
         self.radius = size // 2
         self.cooldown = 0
         self.attack_range = 250 if b_type == 'tower' else 0
-        self.damage = 18 if b_type == 'tower' else 0
+        self.damage = 10 if b_type == 'tower' else 0
+        self.attack_cooldown = 60 if b_type == 'tower' else 0
+        self.attack_target = None
         self.image = get_structure_sprite(b_type, self.width, self.height, self.color, filename)
 
     def draw(self, surface, camera, small_font):
@@ -193,6 +196,7 @@ class Unit:
         self.path = []
         self.path_goal = None
         self.target_entity = None
+        self.attack_target = None
         self.state = 'idle'
         self.is_moving = False
 
@@ -392,6 +396,16 @@ class GameState:
         size = BUILDING_STATS[b_type][1]
         new_radius = size // 2
 
+        friendly_buildings = [
+            building for building in self.buildings
+            if building.faction_id == self.active_faction
+        ]
+        if not friendly_buildings or min(
+            math.hypot(building.x - x, building.y - y)
+            for building in friendly_buildings
+        ) > BUILDING_INFLUENCE_RADIUS:
+            return False
+
         if not self.terrain.is_rect_walkable(x, y, size, size):
             return False
 
@@ -481,17 +495,53 @@ class GameState:
         wx, wy = unit.path[0] if unit.path else (goal_x, goal_y)
         self._steer_step(unit, wx, wy)
 
-    def _attack_target_in_range(self, unit):
-        enemies = (
-            target for target in self.units
-            if target.hp > 0 and target.faction_id != unit.faction_id
-        )
+    def _attack_target_in_range(self, attacker, include_buildings=True):
+        targets = self.units + (self.buildings if include_buildings else [])
+        target = attacker.attack_target
+
+        if target in targets and target.hp > 0 and target.faction_id != attacker.faction_id:
+            if self._is_target_in_attack_range(attacker, target):
+                return target
+
+        attacker.attack_target = None
         in_range = [
-            target for target in enemies
-            if math.hypot(target.x - unit.x, target.y - unit.y)
-            <= unit.attack_range + (unit.radius + target.radius) / 2
+            target for target in targets
+            if target.hp > 0
+            and target.faction_id != attacker.faction_id
+            and self._is_target_in_attack_range(attacker, target)
         ]
-        return min(in_range, key=lambda target: math.hypot(target.x - unit.x, target.y - unit.y), default=None)
+        attacker.attack_target = min(
+            in_range,
+            key=lambda target: self._distance_to_target(attacker, target),
+            default=None,
+        )
+        return attacker.attack_target
+
+    def _distance_to_target(self, attacker, target):
+        if isinstance(target, Building):
+            closest_x = max(target.x - target.width / 2, min(attacker.x, target.x + target.width / 2))
+            closest_y = max(target.y - target.height / 2, min(attacker.y, target.y + target.height / 2))
+            return math.hypot(attacker.x - closest_x, attacker.y - closest_y)
+        return math.hypot(target.x - attacker.x, target.y - attacker.y)
+
+    def _is_target_in_attack_range(self, attacker, target):
+        distance = self._distance_to_target(attacker, target)
+        if isinstance(target, Building):
+            return distance <= attacker.attack_range + attacker.radius
+        return distance <= attacker.attack_range + (attacker.radius + target.radius) / 2
+
+    def _update_tower_attacks(self):
+        for tower in self.buildings:
+            if tower.b_type != 'tower':
+                continue
+
+            if tower.cooldown > 0:
+                tower.cooldown -= 1
+
+            target = self._attack_target_in_range(tower, include_buildings=False)
+            if target and tower.cooldown == 0:
+                target.hp = max(0, target.hp - tower.damage)
+                tower.cooldown = tower.attack_cooldown
 
     def step(self):
         for u in self.units:
@@ -503,19 +553,33 @@ class GameState:
                 u.cooldown -= 1
 
             if u.u_type == 'healer':
-                injured = [
-                    a for a in self.units
-                    if a.faction_id == u.faction_id and 0 < a.hp < a.max_hp and a != u
-                ]
-                if injured:
-                    closest = min(injured, key=lambda a: math.hypot(a.x - u.x, a.y - u.y))
-                    dist = math.hypot(closest.x - u.x, closest.y - u.y)
+                target = u.attack_target
+                if (
+                    target not in self.units
+                    or target.faction_id != u.faction_id
+                    or not 0 < target.hp < target.max_hp
+                ):
+                    injured = [
+                        ally for ally in self.units
+                        if ally.faction_id == u.faction_id
+                        and 0 < ally.hp < ally.max_hp
+                        and ally is not u
+                    ]
+                    target = min(
+                        injured,
+                        key=lambda ally: math.hypot(ally.x - u.x, ally.y - u.y),
+                        default=None,
+                    )
+                    u.attack_target = target
+
+                if target:
+                    dist = math.hypot(target.x - u.x, target.y - u.y)
                     if dist <= u.attack_range:
                         if u.cooldown == 0:
-                            closest.hp = min(closest.max_hp, closest.hp - u.damage)
+                            target.hp = min(target.max_hp, target.hp - u.damage)
                             u.cooldown = u.max_cd
                     elif u.state == 'idle':
-                        self._follow_path_to(u, closest.x, closest.y)
+                        self._follow_path_to(u, target.x, target.y)
             elif u.damage > 0:
                 target = self._attack_target_in_range(u)
                 if target and u.cooldown == 0:
@@ -596,6 +660,7 @@ class GameState:
             if not u.is_moving:
                 u.anim_frame = 0
 
+        self._update_tower_attacks()
         self.units[:] = [u for u in self.units if u.hp > 0]
         self._resolve_physics_collisions()
         self.nodes = [n for n in self.nodes if n.amount > 0]

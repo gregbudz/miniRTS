@@ -64,10 +64,12 @@ UNIT_STATS = {
 BUILDING_STATS = {
     # type:      hp,   size, color,           sprite_file,                     display_name
     'citadel':  (1200, 110,  (160, 25, 35),   "Units/Structures/townhall.png", "Citadel"),
-    'house':    (250,  75,   (150, 100, 60),  "Units/Structures/house.png",    "House"),
-    'barracks': (450,  95,   (180, 50, 50),   "Units/Structures/barracks.png", "Barracks"),
+    'house':    (250,  60,   (150, 100, 60),  "Units/Structures/house.png",    "House"),
+    'barracks': (450,  70,   (180, 50, 50),   "Units/Structures/barracks.png", "Barracks"),
     'tower':    (350,  65,   (110, 110, 120), "Units/Structures/tower.png",    "Defense Tower"),
 }
+
+BUILDING_INFLUENCE_RADIUS = 400
 
 RESOURCE_LAYOUT = [
     # --- WOOD ---
