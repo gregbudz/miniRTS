@@ -9,21 +9,19 @@ SIDE_PANEL_WIDTH = 220
 WORLD_WIDTH = 2500
 WORLD_HEIGHT = 2000
 FPS = 60
-STUCK_THRESHOLD_TICKS = 3 * FPS  # Fallback phase if completely boxed in
+STUCK_THRESHOLD_TICKS = 3 * FPS
 UNIT_PHASE_THRESHOLD_TICKS = FPS
 
-# Scale factor to map the (900x870) sketch coordinates onto (2500x2000)
-SCALE_X = WORLD_WIDTH / 900.0
-SCALE_Y = WORLD_HEIGHT / 870.0
+SCALE_X = WORLD_WIDTH / 1920.0
+SCALE_Y = WORLD_HEIGHT / 1080.0
 
 FACTIONS = (
-    {"name": "Northwest", "color": (220, 70, 70), "start": (110, 120)},
-    {"name": "Northeast", "color": (70, 120, 230), "start": (735, 105)},
-    {"name": "Southwest", "color": (70, 190, 90), "start": (110, 810)},
-    {"name": "Southeast", "color": (220, 180, 60), "start": (815, 785)},
+    {"name": "Northwest", "race": "humans", "color": (220, 70, 70),  "start": (110, 120)},
+    {"name": "Northeast", "race": "orcs",   "color": (70, 120, 230), "start": (735, 105)},
+    {"name": "Southwest", "race": "humans", "color": (70, 190, 90),  "start": (110, 810)},
+    {"name": "Southeast", "race": "orcs",   "color": (220, 180, 60), "start": (815, 785)},
 )
 
-# Colors (RGB)
 DARK_GREEN = (34, 139, 34)
 WOOD_DARK = (92, 53, 21)
 WOOD_LIGHT = (139, 90, 43)
@@ -33,54 +31,172 @@ GOLD = (255, 215, 0)
 SELECTION_GREEN = (0, 255, 0)
 INVALID_RED = (255, 50, 50)
 PHASE_CYAN = (0, 220, 255)
+MANA_BLUE = (65, 145, 255)
+
+UNITS_DIR = "Units"
+STRUCTURES_DIR = "Structures"
+ICONS_DIR = "Icons"
+EFFECTS_DIR = "Effects"
+
+# ==========================================
+# ECONOMY, CAPACITIES & TECH TREE
+# ==========================================
+STARTING_RESOURCES = {'wood': 50000, 'gold': 50000}
+
+BASE_WORKER_CAPACITY = 3
+BASE_POPULATION_CAPACITY = 10
+HOUSE_POPULATION_CAPACITY = 10
+
+WORKER_MAX_CARRY = 10
+WOOD_GATHER_TICKS = 10 * FPS
+GOLD_GATHER_TICKS = 1 *FPS
+
+UNIT_SUPPLY_COST = {
+    'worker':  2,
+    'melee':   4,
+    'range':   4,
+    'knight':  8,
+    'wizard':  8,
+    'balista': 15,
+}
+
+GOLD_MINE_SIZE = 135
+GOLD_MINE_CAPACITY = 15000
+WOOD_NODE_WIDTH = 31
+WOOD_NODE_HEIGHT = 62
+WOOD_NODE_CAPACITY = 50
+BUILDING_INFLUENCE_RADIUS = 500
+
+TOWNHALL_UPGRADE_COST = {'wood': 500, 'gold': 2500}
+TOWER_UPGRADE_COST = {'wood': 200, 'gold': 500}
+
+TIER2_BUILDINGS = {'stables', 'mechanics', 'wizard_tower'}
 
 BUILDING_COSTS = {
-    'house':    {'wood': 50,  'stone': 20,  'gold': 0},
-    'barracks': {'wood': 100, 'stone': 80,  'gold': 30},
-    'tower':    {'wood': 40,  'stone': 100, 'gold': 20},
+    'house':        {'wood': 20,  'gold': 50},
+    'barracks':     {'wood': 50, 'gold': 250},
+    'blacksmith':   {'wood': 250, 'gold': 500},
+    'tower':        {'wood': 50,  'gold': 250},
+    'stables':      {'wood': 250, 'gold': 1000},
+    'mechanics':    {'wood': 400, 'gold': 1500},
+    'wizard_tower': {'wood': 250, 'gold': 1000},
+}
+
+BUILDING_BUILD_TIMES = {
+    'house':        6 * FPS,
+    'tower':        6 * FPS,
+    'tower2':       8 * FPS,
+    'barracks':     10 * FPS,
+    'blacksmith':   10 * FPS,
+    'stables':      10 * FPS,
+    'mechanics':    10 * FPS,
+    'wizard_tower': 10 * FPS,
+    'citadel2':     12 * FPS,
+}
+
+# Blacksmith Research Upgrades
+RESEARCH_COSTS = {
+    'melee_1': {'wood': 50, 'gold': 1500},
+    'melee_2': {'wood': 200, 'gold': 3000},
+    'range_1': {'wood': 50, 'gold': 1500},
+    'range_2': {'wood': 200, 'gold': 3000},
+}
+
+RESEARCH_TIMES = {
+    'melee_1': 12 * FPS,
+    'melee_2': 15 * FPS,
+    'range_1': 12 * FPS,
+    'range_2': 15 * FPS,
 }
 
 UNIT_COSTS = {
-    'worker': {'wood': 20, 'stone': 0,  'gold': 10},
-    'melee':  {'wood': 20, 'stone': 10, 'gold': 20},
-    'range':  {'wood': 40, 'stone': 0,  'gold': 30},
-    'healer': {'wood': 30, 'stone': 0,  'gold': 60},
-    'knight': {'wood': 20, 'stone': 40, 'gold': 80},
+    'worker':  {'wood': 5, 'gold': 100},
+    'melee':   {'wood': 25, 'gold': 250},
+    'range':   {'wood': 50, 'gold': 200},
+    'knight':  {'wood': 100, 'gold': 500},
+    'balista': {'wood': 200, 'gold': 1000},
+    'wizard':  {'wood': 50, 'gold': 750},
 }
 
-BASE_WORKER_CAPACITY = 3
-HOUSE_WORKER_CAPACITY = 5
-BARRACKS_UNIT_CAPACITY = 5
+# Unit training duration in ticks (shortened for testing)
+UNIT_TRAIN_TIMES = {
+    'worker':  3 * FPS,
+    'melee':   4 * FPS,
+    'range':   4 * FPS,
+    'knight':  6 * FPS,
+    'balista': 7 * FPS,
+    'wizard':  6 * FPS,
+}
 
+# ==========================================
+# COMBAT & SPELL CONSTANTS
+# ==========================================
+MELEE_AGGRO_RANGE = 160
+
+SPELL_COOLDOWN_TICKS = 15 * FPS
+SPELL_MANA_COST = 50
+DEATH_COIL_TOTAL_DAMAGE = 200
+DEATH_COIL_DURATION_TICKS = 5 * FPS
+DEATH_COIL_RANGE = 210
+POLYMORPH_RANGE = 210
+POLYMORPH_DURATION_TICKS = 5 * FPS
+
+# ==========================================
+# UNIT & BUILDING STATS
+# ==========================================
 UNIT_STATS = {
-    # type:     hp,  speed, dmg,  range, cooldown, radius, color,           sprite_folder,  prefix
-    'worker': (50,  3.2,   3,    25,    45,       18,     (220, 220, 220), "Peasant",      "peasant"),
-    'melee':  (120, 2.6,   14,   35,    35,       20,     (50, 120, 230),  "Footman",      "Footman"),
-    'range':  (70,  2.6,   10,   180,   45,       18,     (50, 190, 90),   "Archer",       "Archer"),
-    'healer': (60,  2.5,   -12,  140,   50,       18,     (245, 240, 110), "Mage",         "Mage"),
-    'knight': (220, 3.6,   22,   40,    30,       24,     (160, 70, 220),  "Knightr",      "Knight"),
+    # type:      hp,  speed, dmg, range, cooldown, radius, color,           sprite_folder
+    'worker':  (200,  2.5,   5,   25,    45,       15,     (220, 220, 220), {"humans": "Peasant", "orcs": "Peon"}),
+    'melee':   (400, 2.5,   15,  35,    35,       18,     (50, 120, 230),  {"humans": "Footman", "orcs": "Grunt"}),
+    'range':   (300,  2.8,   15,  185,   45,       18,     (50, 190, 90),   {"humans": "Archer",  "orcs": "Troll"}),
+    'knight':  (500, 3.8,   20,  40,    32,       22,     (160, 70, 220),  {"humans": "Knight",  "orcs": "DeathKnight"}),
+    'balista': (600, 1.5,   30,  260,   75,       24,     (180, 130, 70),  {"humans": "Balista", "orcs": "Catapult"}),
+    'wizard':  (350,  2.5,   25,  185,   50,       18,     (110, 180, 255), {"humans": "Mage",    "orcs": "Ogre"}),
 }
 
 BUILDING_STATS = {
-    # type:      hp,   size, color,           sprite_file,                     display_name
-    'citadel':  (1200, 110,  (160, 25, 35),   "Units/Structures/townhall.png", "Citadel"),
-    'house':    (250,  60,   (150, 100, 60),  "Units/Structures/house.png",    "House"),
-    'barracks': (450,  70,   (180, 50, 50),   "Units/Structures/barracks.png", "Barracks"),
-    'tower':    (350,  65,   (110, 110, 120), "Units/Structures/tower.png",    "Defense Tower"),
+    # type:          hp,   size, color,           sprite_file, display_name
+    'citadel':      (2000, 230,  (160, 25, 35),   {"humans": "Structures/HumanStructures/Townhall1.png",   "orcs": "Structures/OrcStructures/Townhall1.png"},   "Townhall"),
+    'citadel2':     (3000, 230,  (190, 45, 45),   {"humans": "Structures/HumanStructures/Townhall2.png",   "orcs": "Structures/OrcStructures/Townhall2.png"},   "Townhall 2"),
+    'house':        (250,  60,   (150, 100, 60),  {"humans": "Structures/HumanStructures/House.png",       "orcs": "Structures/OrcStructures/House.png"},       "House"),
+    'barracks':     (450,  150,  (180, 50, 50),   {"humans": "Structures/HumanStructures/Barracks.png",    "orcs": "Structures/OrcStructures/Barracks.png"},    "Barracks"),
+    'blacksmith':   (400,  140,  (95, 95, 105),   {"humans": "Structures/HumanStructures/Blacksmith.png",  "orcs": "Structures/OrcStructures/Blacksmith.png"},  "Blacksmith"),
+    'tower':        (350,  65,   (110, 110, 120), {"humans": "Structures/HumanStructures/Tower1.png",      "orcs": "Structures/OrcStructures/Tower1.png"},      "Guard Tower"),
+    'tower2':       (600,  65,   (140, 140, 155), {"humans": "Structures/HumanStructures/Tower2.png",      "orcs": "Structures/OrcStructures/Tower2.png"},      "Guard Tower 2"),
+    'stables':      (500,  150,  (130, 85, 45),   {"humans": "Structures/HumanStructures/Stables.png",     "orcs": "Structures/OrcStructures/Stables.png"},     "Stables"),
+    'mechanics':    (450,  150,  (140, 110, 60),  {"humans": "Structures/HumanStructures/Mechanics.png",   "orcs": "Structures/OrcStructures/Mechanics.png"},   "Mechanics"),
+    'wizard_tower': (400,  150,  (80, 90, 180),   {"humans": "Structures/HumanStructures/MageTower.png",   "orcs": "Structures/OrcStructures/MageTower.png"}, "Wizard Tower"),
 }
 
-BUILDING_INFLUENCE_RADIUS = 400
+# ==========================================
+# MAP RESOURCES (WOOD & GOLD)
+# ==========================================
+def _build_forest_cluster(start_x, start_y, rows, cols, dx=30, dy=34):
+    """Generates a dense Warcraft-style forest patch (in base 1920x1080 space)."""
+    trees = []
+    for r in range(rows):
+        row_offset = 14 if (r % 2 == 1) else 0
+        for c in range(cols):
+            if (r in (0, rows - 1)) and (c in (0, cols - 1)) and rows >= 3 and cols >= 4:
+                continue
+            tx = int((start_x + c * dx + row_offset) / SCALE_X)
+            ty = int((start_y + r * dy) / SCALE_Y)
+            trees.append(('wood', tx, ty))
+    return trees
+
 
 RESOURCE_LAYOUT = [
-    # --- WOOD ---
-    ('wood', 240, 115), ('wood', 265, 175), ('wood', 635, 75),
-    ('wood', 145, 345), ('wood', 240, 425), ('wood', 135, 605),
-    ('wood', 315, 630), ('wood', 535, 690), ('wood', 625, 735),
-    # --- STONE ---
-    ('stone', 375, 70),  ('stone', 125, 190), ('stone', 735, 235),
-    ('stone', 645, 365), ('stone', 245, 770), ('stone', 710, 620),
-    # --- GOLD ---
-    ('gold', 250, 245), ('gold', 485, 130), ('gold', 475, 290),
-    ('gold', 415, 410), ('gold', 245, 565), ('gold', 475, 490),
-    ('gold', 625, 540)
+    ('gold', 240, 620),
+    ('gold', 260, 220),
+    ('gold', 900, 125),
+    ('gold', 1360, 320),
+    ('gold', 1340, 740),
+    ('gold', 700, 775),
+
+    *_build_forest_cluster(640, 310, rows=4, cols=6), 
+    *_build_forest_cluster(530, 1020, rows=4, cols=6), 
+    *_build_forest_cluster(960, 380, rows=3, cols=5),
+    *_build_forest_cluster(960, 1000, rows=3, cols=5),
+    *_build_forest_cluster(1360, 300, rows=4, cols=6),
+    *_build_forest_cluster(1280, 1010, rows=4, cols=6),
 ]
