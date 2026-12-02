@@ -1,17 +1,19 @@
+from collections import deque
 import math
 import os
 
 import pygame
 
 from config import (
+    BLACK,
     EFFECTS_DIR,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
+    SCALE_X,
+    SCALE_Y,
     SIDE_PANEL_WIDTH,
     STRUCTURES_DIR,
-    TOP_BAR_HEIGHT,
-    WORLD_HEIGHT,
-    WORLD_WIDTH,
+    TOP_BAR_HEIGHT
 )
 
 from pathfinding.core.diagonal_movement import DiagonalMovement
@@ -50,24 +52,94 @@ class TerrainGrid:
     def _build_terrain(self):
         self.walkable = [[True for _ in range(self.rows)] for _ in range(self.cols)]
 
-        grass_path = _find_grass_texture_path()
-        if grass_path is not None:
-            try:
-                tile = pygame.image.load(grass_path).convert()
-                tw = max(1, tile.get_width())
-                th = max(1, tile.get_height())
-                for x in range(0, self.world_w, tw):
-                    for y in range(0, self.world_h, th):
-                        self.map_surface.blit(tile, (x, y))
-                pygame.transform.smoothscale(self.map_surface, (190, 140), self.minimap_surface)
-                return
-            except Exception:
-                pass
+        raw_grid = pygame.Surface((self.cols, self.rows))
+        temp = pygame.Surface((900, 870))
+        temp.fill((255, 255, 255))
+        border_pts = [
+            (80, 90), (180, 50), (280, 70), (390, 20), (490, 60), (630, 35),
+            (760, 70), (800, 190), (720, 290), (660, 390), (750, 460), (690, 570),
+            (840, 680), (880, 780), (820, 830), (560, 810), (320, 800), (220, 850),
+            (80, 840), (55, 720), (140, 580), (140, 480), (60, 430), (140, 320),
+            (150, 230), (70, 160)
+        ]
+        islands = [
+            [(310, 115), (345, 135), (355, 195), (325, 225), (285, 200), (285, 145)],
+            [(480, 145), (525, 180), (505, 225), (540, 260), (515, 315), (465, 285), (455, 230), (435, 190)],
+            [(265, 415), (315, 465), (345, 525), (320, 565), (230, 575), (225, 510)],
+            [(490, 385), (525, 465), (560, 530), (540, 580), (490, 580), (480, 505), (500, 440)],
+            [(325, 615), (430, 615), (475, 675), (465, 735), (400, 755), (340, 740), (320, 680)]
+        ]
+        pygame.draw.polygon(temp, BLACK, border_pts, 8)
+        for poly in islands:
+            pygame.draw.polygon(temp, BLACK, poly, 6)
+        pygame.transform.scale(temp, (self.cols, self.rows), raw_grid)
+
+        is_wall = [[False for _ in range(self.rows)] for _ in range(self.cols)]
+        for gx in range(self.cols):
+            for gy in range(self.rows):
+                r, g, b, _ = raw_grid.get_at((gx, gy))
+                if r < 65 and g < 65 and b < 65:
+                    is_wall[gx][gy] = True
+
+        thick_wall = [[is_wall[x][y] for y in range(self.rows)] for x in range(self.cols)]
+        for gx in range(1, self.cols - 1):
+            for gy in range(1, self.rows - 1):
+                if is_wall[gx][gy]:
+                    for dx in (-1, 0, 1):
+                        for dy in (-1, 0, 1):
+                            thick_wall[gx + dx][gy + dy] = True
+
+        visited = [[False for _ in range(self.rows)] for _ in range(self.cols)]
+        start_gx = int((130 * SCALE_X) // self.cell_size)
+        start_gy = int((115 * SCALE_Y) // self.cell_size)
+
+        queue = deque([(start_gx, start_gy)])
+        visited[start_gx][start_gy] = True
+
+        while queue:
+            cx, cy = queue.popleft()
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nx, ny = cx + dx, cy + dy
+                if 0 <= nx < self.cols and 0 <= ny < self.rows:
+                    if not visited[nx][ny] and not thick_wall[nx][ny]:
+                        visited[nx][ny] = True
+                        queue.append((nx, ny))
+
+        self.walkable = visited
 
         small_visual = pygame.Surface((self.cols, self.rows))
-        small_visual.fill((48, 120, 48))
-        pygame.transform.scale(small_visual, (self.world_w, self.world_h), self.map_surface)
-        pygame.transform.scale(small_visual, (190, 140), self.minimap_surface)
+        terrain_overlay = pygame.Surface((self.cols, self.rows), pygame.SRCALPHA)
+        for gx in range(self.cols):
+            for gy in range(self.rows):
+                orig_col = raw_grid.get_at((gx, gy))
+                if thick_wall[gx][gy]:
+                    small_visual.set_at((gx, gy), (20, 20, 22))
+                    terrain_overlay.set_at((gx, gy), (20, 20, 22, 255))
+                elif not self.walkable[gx][gy]:
+                    small_visual.set_at((gx, gy), (55, 58, 62))
+                    terrain_overlay.set_at((gx, gy), (55, 58, 62, 255))
+                else:
+                    terrain_overlay.set_at((gx, gy), (0, 0, 0, 0))
+                    if orig_col.r > 220 and orig_col.g > 220 and orig_col.b > 220:
+                        small_visual.set_at((gx, gy), (48, 120, 48))
+                    else:
+                        small_visual.set_at((gx, gy), orig_col)
+
+        self.map_surface.fill((48, 120, 48))
+        grass_path = _find_grass_texture_path()
+        if grass_path is not None:
+            tile = pygame.image.load(grass_path)
+            tile_width = max(1, tile.get_width())
+            tile_height = max(1, tile.get_height())
+            for x in range(0, self.world_w, tile_width):
+                for y in range(0, self.world_h, tile_height):
+                    self.map_surface.blit(tile, (x, y))
+
+        scaled_overlay = pygame.transform.smoothscale(
+            terrain_overlay, (self.world_w, self.world_h)
+        )
+        self.map_surface.blit(scaled_overlay, (0, 0))
+        pygame.transform.smoothscale(small_visual, (190, 140), self.minimap_surface)
 
     def is_point_walkable(self, wx, wy):
         gx = int(wx // self.cell_size)

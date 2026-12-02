@@ -567,7 +567,13 @@ class Projectile:
                     if isinstance(self.target, Unit):
                         self.target.apply_death_coil(DEATH_COIL_TOTAL_DAMAGE, DEATH_COIL_DURATION_TICKS)
                     else:
-                        game_state.apply_damage(self.target, DEATH_COIL_TOTAL_DAMAGE, hit_effect_prefix="DeathKnightHit", force_effect=True)
+                        game_state.apply_damage(
+                            self.target,
+                            DEATH_COIL_TOTAL_DAMAGE,
+                            hit_effect_prefix="DeathKnightHit",
+                            force_effect=True,
+                            attacker_faction_id=self.faction_id,
+                        )
                     game_state.effects.append(
                         HitEffect(
                             self.target.x,
@@ -585,6 +591,7 @@ class Projectile:
                         self.damage,
                         hit_effect_prefix=self.hit_effect_prefix,
                         force_effect=(self.spell_type is not None),
+                        attacker_faction_id=self.faction_id,
                     )
             self.done = True
             return
@@ -1222,6 +1229,7 @@ class GameState:
                 "citadel": None,
                 "upgrades": {"melee": 0, "range": 0},
                 "active_research": None,
+                "eliminated": False,
             }
             for faction in FACTIONS
         ]
@@ -1243,9 +1251,12 @@ class GameState:
 
         for r_type, rx, ry in RESOURCE_LAYOUT:
             wx, wy = int(rx * SCALE_X), int(ry * SCALE_Y)
-            if r_type == 'gold':
-                wx, wy = self._find_valid_spawn(wx, wy, GOLD_MINE_SIZE // 2)
-            self.nodes.append(ResourceNode(wx, wy, r_type))
+            node = ResourceNode(wx, wy, r_type)
+            wx, wy = self._find_valid_spawn(wx, wy, node.collision_radius)
+            if not self.terrain.is_circle_walkable(wx, wy, node.collision_radius):
+                raise RuntimeError(f"Unable to place {r_type} resource near ({rx}, {ry})")
+            node.x, node.y = wx, wy
+            self.nodes.append(node)
 
         self._rebuild_nav_grid()
 
@@ -1258,8 +1269,6 @@ class GameState:
                     UNIT_STATS['worker'][5],
                 )
                 self.units.append(Unit(ux, uy, 'worker', faction_id))
-
-        self._spawn_showcase_armies()
 
     def _blocking_structures(self):
         blocking_nodes = [
@@ -1385,45 +1394,6 @@ class GameState:
                 u.target_entity = None
                 u.last_node = None
                 u.state = 'idle'
-
-    def _spawn_showcase_armies(self):
-        if len(self.factions) < 2:
-            return
-        c0 = self.factions[0]["citadel"]
-        c1 = self.factions[1]["citadel"]
-        mid_x = (c0.x + c1.x) * 0.5
-        mid_y = (c0.y + c1.y) * 0.5
-
-        left_specs = [
-            ('worker',  -95,  -125),
-            ('melee',   -95,  -75),
-            ('knight',  -95,  -25),
-            ('range',   -165, -75),
-            ('balista', -165, 0),
-            ('wizard',  -165, 75),
-        ]
-        right_specs = [
-            ('worker',  95,  -125),
-            ('melee',   95,  -75),
-            ('knight',  95,  -25),
-            ('range',   165, -75),
-            ('balista', 165, -15),
-            ('balista', 220, -45),
-            ('balista', 220, 25),
-            ('wizard',  165, 75),
-        ]
-
-        for u_type, ox, oy in left_specs:
-            ux, uy = self._find_valid_spawn(mid_x + ox, mid_y + oy, UNIT_STATS[u_type][5])
-            unit = Unit(ux, uy, u_type, 0)
-            unit.face_towards(mid_x + 95, mid_y)
-            self.units.append(unit)
-
-        for u_type, ox, oy in right_specs:
-            ux, uy = self._find_valid_spawn(mid_x + ox, mid_y + oy, UNIT_STATS[u_type][5])
-            unit = Unit(ux, uy, u_type, 1)
-            unit.face_towards(mid_x - 95, mid_y)
-            self.units.append(unit)
 
     @property
     def resources(self):
@@ -1818,12 +1788,50 @@ class GameState:
             default=None,
         )
 
-    def apply_damage(self, target, damage, hit_effect_prefix="BloodHit", force_effect=False, show_effect=True):
+    def _eliminate_faction(self, faction_id, winner_faction_id):
+        faction = self.factions[faction_id]
+        if faction["eliminated"]:
+            return
+
+        faction["eliminated"] = True
+        faction["active_research"] = None
+
+        if (
+            winner_faction_id is not None
+            and 0 <= winner_faction_id < len(self.factions)
+            and winner_faction_id != faction_id
+        ):
+            winner = self.factions[winner_faction_id]
+            for resource, amount in faction["resources"].items():
+                winner["resources"][resource] = winner["resources"].get(resource, 0) + amount
+                faction["resources"][resource] = 0
+
+        self.buildings[:] = [b for b in self.buildings if b.faction_id != faction_id]
+        self.units[:] = [u for u in self.units if u.faction_id != faction_id]
+        self.dying_units[:] = [u for u in self.dying_units if u.faction_id != faction_id]
+        self.projectiles[:] = [p for p in self.projectiles if p.faction_id != faction_id]
+        self._rebuild_nav_grid()
+
+    def apply_damage(
+        self,
+        target,
+        damage,
+        hit_effect_prefix="BloodHit",
+        force_effect=False,
+        show_effect=True,
+        attacker_faction_id=None,
+    ):
         if target is None or target.hp <= 0:
             return
         if isinstance(target, Building) and target.is_under_construction:
             damage = int(damage * 2)
         target.hp = max(0, target.hp - damage)
+        if (
+            isinstance(target, Building)
+            and target.hp <= 0
+            and target.b_type in ("citadel", "citadel2")
+        ):
+            self._eliminate_faction(target.faction_id, attacker_faction_id)
         if isinstance(target, Unit):
             if show_effect and (target.u_type != 'balista' or force_effect):
                 if hit_effect_prefix == "BloodHit":
@@ -1929,7 +1937,12 @@ class GameState:
                 )
             )
         else:
-            self.apply_damage(target, attacker.damage, hit_effect_prefix=attacker.hit_effect_prefix)
+            self.apply_damage(
+                target,
+                attacker.damage,
+                hit_effect_prefix=attacker.hit_effect_prefix,
+                attacker_faction_id=attacker.faction_id,
+            )
 
     def _update_tower_attacks(self):
         for tower in self.buildings:
@@ -1955,7 +1968,9 @@ class GameState:
                         )
                     )
                 else:
-                    self.apply_damage(target, tower.damage)
+                    self.apply_damage(
+                        target, tower.damage, attacker_faction_id=tower.faction_id
+                    )
                 tower.cooldown = tower.attack_cooldown
 
     def _step_sheep_wander(self, unit):
@@ -2001,7 +2016,9 @@ class GameState:
                 new_unit.apply_faction_upgrades(upgrades["melee"], upgrades["range"])
                 self.units.append(new_unit)
 
-        for u in self.units:
+        for u in self.units[:]:
+            if u not in self.units:
+                continue
             if u.dying or u.hp <= 0:
                 continue
 
@@ -2275,7 +2292,9 @@ class GameState:
             if not u.is_moving:
                 u.anim_frame = 0
 
-        for proj in self.projectiles:
+        for proj in self.projectiles[:]:
+            if proj not in self.projectiles:
+                continue
             proj.step(self)
         self.projectiles[:] = [p for p in self.projectiles if not p.done]
 

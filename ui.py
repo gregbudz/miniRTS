@@ -4,6 +4,7 @@ import pygame
 from config import (
     BUILDING_COSTS,
     BUILDING_STATS,
+    FACTIONS,
     GOLD,
     ICONS_DIR,
     MANA_BLUE,
@@ -119,11 +120,11 @@ def get_action_icon(action_id, is_orcs=False, size=(52, 52)):
 def get_action_slots(selected_units, selected_building, has_townhall2=False, active_faction=0, upgrades=None, active_research=None):
     slots = [None] * 9
     upgrades = upgrades or {"melee": 0, "range": 0}
+    is_orcs = FACTIONS[active_faction]["race"] == "orcs"
     if selected_building:
         if selected_building.faction_id != active_faction or selected_building.is_under_construction:
             return slots
         b_type = selected_building.b_type
-        is_orcs = selected_building.faction_id == 1
         if b_type == 'citadel':
             slots[0] = ("Train Peon" if is_orcs else "Train Peasant", "[W] 5W 100G (2P)", "train_worker")
             slots[1] = (
@@ -254,6 +255,7 @@ def _draw_slot_tooltip(surface, font, small_font, label, cost_hint, desc, mouse_
 
 def draw_ui(surface, font, small_font, state, camera, selected_units, selected_building, build_mode, selected_node=None):
     scr_w, scr_h = surface.get_size()
+    is_orcs = FACTIONS[state.active_faction]["race"] == "orcs"
 
     pygame.draw.rect(surface, (20, 20, 20), (0, 0, scr_w, TOP_BAR_HEIGHT))
     pygame.draw.line(surface, WOOD_LIGHT, (0, TOP_BAR_HEIGHT), (scr_w, TOP_BAR_HEIGHT), 2)
@@ -287,7 +289,6 @@ def draw_ui(surface, font, small_font, state, camera, selected_units, selected_b
         surface.blit(build_surf, (scr_w - build_surf.get_width() - 15, 11))
     elif selected_building and selected_building.faction_id == state.active_faction:
         b_type = selected_building.b_type
-        is_orcs = selected_building.faction_id == 1
         if selected_building.is_under_construction:
             hint_txt = f"Under Construction: {selected_building.build_percent}% (Worker building)"
         elif b_type == 'citadel':
@@ -451,7 +452,6 @@ def draw_ui(surface, font, small_font, state, camera, selected_units, selected_b
                     True, (200, 200, 200)
                 ), (86, 270))
 
-    is_orcs = state.active_faction == 1
     mouse_pos = pygame.mouse.get_pos()
     hovered_slot = None
 

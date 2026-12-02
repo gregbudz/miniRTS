@@ -12,8 +12,8 @@ FPS = 60
 STUCK_THRESHOLD_TICKS = 3 * FPS
 UNIT_PHASE_THRESHOLD_TICKS = FPS
 
-SCALE_X = WORLD_WIDTH / 1920.0
-SCALE_Y = WORLD_HEIGHT / 1080.0
+SCALE_X = WORLD_WIDTH / 900.0
+SCALE_Y = WORLD_HEIGHT / 870.0
 
 FACTIONS = (
     {"name": "Northwest", "race": "humans", "color": (220, 70, 70),  "start": (110, 120)},
@@ -186,12 +186,10 @@ def _build_forest_cluster(start_x, start_y, rows, cols, dx=30, dy=34):
 
 
 RESOURCE_LAYOUT = [
-    ('gold', 240, 620),
-    ('gold', 260, 220),
-    ('gold', 900, 125),
-    ('gold', 1360, 320),
-    ('gold', 1340, 740),
-    ('gold', 700, 775),
+    ('gold', 260, 100),
+    ('gold', 360, 750),
+    ('gold', 650, 300),
+    ('gold', 650, 650),
 
     *_build_forest_cluster(640, 310, rows=4, cols=6), 
     *_build_forest_cluster(530, 1020, rows=4, cols=6), 
@@ -199,4 +197,8 @@ RESOURCE_LAYOUT = [
     *_build_forest_cluster(960, 1000, rows=3, cols=5),
     *_build_forest_cluster(1360, 300, rows=4, cols=6),
     *_build_forest_cluster(1280, 1010, rows=4, cols=6),
+    *_build_forest_cluster(1350, 1700, rows=4, cols=6),
+    *_build_forest_cluster(1800, 1000, rows=4, cols=6),
+    *_build_forest_cluster(450, 1450, rows=4, cols=6),
+    *_build_forest_cluster(800, 700, rows=4, cols=6),
 ]
